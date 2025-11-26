@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clipboard History Flush Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: #f4f4f9;
+            text-align: center;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 { color: #333; }
+        p { color: #666; margin-bottom: 20px; }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        #status {
+            margin-top: 15px;
+            font-weight: bold;
+            height: 24px; /* prevent layout jump */
+            color: #d9534f;
+        }
+
+        .test-area {
+            margin-top: 30px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-family: monospace;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>ChromeOS Clipboard Flush Test</h2>
+    <p>
+        Click the button below. It will attempt to write 6 distinct invisible items 
+        to the clipboard to push old entries out of the 5-item history stack.
+    </p>
+
+    <button id="flushBtn">Secure Clipboard & Flush History</button>
+    <div id="status"></div>
+
+    <div class="test-area">
+        <h3>Verification Area</h3>
+        <p>After the button finishes, paste here (Ctrl+V) or open the history (Search+V).</p>
+        <textarea placeholder="Paste here to test..."></textarea>
+    </div>
+</div>
+
+<script>
+    const flushBtn = document.getElementById('flushBtn');
+    const statusDiv = document.getElementById('status');
+
+    flushBtn.addEventListener('click', async () => {
+        // Disable button to prevent double-clicks
+        flushBtn.disabled = true;
+        statusDiv.style.color = "#007bff";
+        statusDiv.innerText = "Flushing history...";
+
+        // 1. Define distinct strings.
+        // We use various Zero Width characters + a Space to ensure the OS 
+        // treats them as unique content but they appear "empty" to the user.
+        const junkData = [
+            "\u200b",       // Zero-width space
+            "\u200c",       // Zero-width non-joiner
+            "\u200d",       // Zero-width joiner
+            "\u2060",       // Word joiner
+            "\uFEFF",       // Zero-width no-break space
+            " "             // Standard space
+        ];
+
+        try {
+            // 2. Loop through the data
+            for (let i = 0; i < junkData.length; i++) {
+                
+                // Write the unique text
+                await navigator.clipboard.writeText(junkData[i]);
+                
+                // Update UI status
+                statusDiv.innerText = `Writing entry ${i + 1} of ${junkData.length}...`;
+
+                // 3. Wait 150ms. 
+                // This is the sweet spot: slow enough for OS to register new entry,
+                // fast enough to finish before browser 'user activation' expires.
+                await new Promise(resolve => setTimeout(resolve, 150));
+            }
+
+            // Optional: Final write to clear the "active" paste to empty
+            await navigator.clipboard.writeText("");
+            
+            statusDiv.style.color = "#28a745";
+            statusDiv.innerText = "Done! History flushed.";
+
+        } catch (err) {
+            console.error(err);
+            statusDiv.style.color = "#d9534f";
+            statusDiv.innerText = "Error: " + err.message;
+        } finally {
+            // Re-enable button after a short delay
+            setTimeout(() => {
+                flushBtn.disabled = false;
+            }, 1000);
+        }
+    });
+</script>
+
+</body>
+</html>
